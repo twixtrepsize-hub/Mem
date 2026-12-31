@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Меню</title>
+<style>
+:root{--bg:#fff;--text:#000;--line:#ddd}
+body.dark{--bg:#000;--text:#fff;--line:#333}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:600px;margin:auto;padding:8px 8px 30px}
+#splash{position:fixed;inset:0;z-index:9;background:var(--bg);transition:opacity .6s,transform .6s}
+#splash.hide{opacity:0;transform:scale(1.1);pointer-events:none}
+#splash img,#splash video{width:100%;height:100%;object-fit:cover}
+#top{position:sticky;top:0;z-index:2;display:flex;gap:6px;padding:8px 0;background:var(--bg)}
+input,button{font-size:15px;height:44px;padding:0 14px;border:1px solid var(--text);border-radius:30px;background:var(--bg);color:var(--text)}
+input{flex:1;min-width:0}
+#lang{padding:0 10px;white-space:nowrap}
+#moon{width:44px;flex:none;padding:0;border-radius:50%}
+#catBtn{width:100%;margin:8px 0;background:var(--text);color:var(--bg);font-weight:600}
+#cats button{display:block;width:100%;text-align:left;margin-bottom:6px;border-radius:12px}
+#cats button.on{background:var(--text);color:var(--bg)}
+.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;background:var(--line)}
+.slides::-webkit-scrollbar{display:none}
+.slides img{flex:0 0 100%;width:100%;object-fit:cover;scroll-snap-align:start}
+.dots{display:flex;justify-content:center;align-items:center;gap:4px;height:14px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--text);opacity:.3;transition:.2s}
+.dots i.on{opacity:1}
+.dots i.small{transform:scale(.55)}
+.dots i.off{display:none}
+#cover{border-radius:14px;overflow:hidden}
+#cover img{height:180px}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+.dish{border:1px solid var(--line);border-radius:14px;overflow:hidden;min-width:0}
+.dish img{aspect-ratio:1}
+.dish .info{padding:2px 8px 8px}
+.dish h3{font-size:15px}
+.dish p{font-size:12px;opacity:.7;margin:2px 0}
+#empty{grid-column:1/-1;text-align:center;padding:20px}
+#zoom{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:12px;opacity:0;visibility:hidden;transition:.25s}
+#zoom.open{opacity:1;visibility:visible}
+#zoomBox{width:100%;max-width:600px;color:#fff;transform:scale(.6);transition:transform .25s}
+#zoom.open #zoomBox{transform:scale(1)}
+#zoomBox img{height:75vh;object-fit:contain}
+#zoomBox .slides{background:none}
+#zoomBox .dots i{background:#fff}
+#close{position:absolute;top:12px;right:12px;width:44px;padding:0;background:#000;color:#fff;border-color:#fff}
+</style>
+</head>
+<body>
+<div id="splash"></div>
+<div id="zoom"><div id="zoomBox"></div><button id="close" aria-label="Закрыть">✕</button></div>
+<main>
+  <div id="cover"></div>
+  <div id="top">
+    <input id="search" type="search">
+    <button id="lang"></button>
+    <button id="moon" aria-label="Тема">☾</button>
+  </div>
+  <button id="catBtn"></button>
+  <div id="cats" hidden></div>
+  <div id="list"></div>
+</main>
+
+<script>
+const DISHES = [];
+function dish(d){ DISHES.push(d); }
+
+/* ===== ЗАСТАВКА на 2 секунды: фото или видео .mp4 ===== */
+const SPLASH = "intro.jpg";
+
+/* ===== ФОТО НАД ПОИСКОМ (можно несколько) ===== */
+const COVER = ["33e01c1a1af23b3419a72f0cba7d8433.jpg"];
+
+/* ===== ПЕРЕВОД КАТЕГОРИЙ: "по-русски": "по-кыргызски" ===== */
+const CATEGORY_KG = {
+  "Мясное": "Эт тамактары",
+  "Выпечка": "Камыр азыктары",
+  "Напитки": "Суусундуктар",
+  "Супы": "Шорполор",
+  "Салаты": "Салаттар"
+};
+
+/* ===== БЛЮДА: копируйте блок целиком ===== */
+
+// Новое блюдо
+dish({
+  name_kg: "Бешбармак",
+  name_ru: "Бешбармак",
+  about_kg: "Эт жана кесме",
+  about_ru: "Мясо с лапшой",
+  price: "350 сом",
+  category: "Мясное",
+  photos: ["f1e934d473e6853cd2bf4996067b5736.jpg"]
+});
+
+// Новое блюдо
+dish({
+  name_kg: "Боорсок",
+  name_ru: "Боорсок",
+  about_kg: "Майга бышырылган камыр",
+  about_ru: "Жареное тесто в масле",
+  price: "50 сом",
+  category: "Выпечка",
+  photos: ["f0d725669f2c7014b932252ac23f04ff.jpg"]
+});
+
+// Новое блюдо
+dish({
+  name_kg: "Аба сорпосу",
+  name_ru: "Воздушный суп",
+  about_kg: "Калориясы жок, табагы гана бар",
+  about_ru: "Ноль калорий, только тарелка",
+  price: "0 сом",
+  category: "Супы",
+  photos: ["5009e51280a7c4e5c54dc9a179667f0c.jpg"]
+});
+
+/* ===== НИЖЕ НЕ ТРОГАЙТЕ ===== */
+const $ = id => document.getElementById(id);
+const TEXT = {
+  kg: {all:"Бардык тамактар", search:"Тамак издөө", empty:"Эч нерсе табылган жок", btn:"🇰🇬 KGZ"},
+  ru: {all:"Все блюда", search:"Поиск блюд", empty:"Ничего не найдено", btn:"🇷🇺 RUS"}
+};
+let lang = "kg";
+let current = "";   // пусто = все блюда
+
+function el(tag, text, cls){
+  const e = document.createElement(tag);
+  if(text) e.textContent = text;
+  if(cls) e.className = cls;
+  return e;
+}
+const key = c => c.trim().toLowerCase();
+function catName(c){
+  if(lang === "ru") return c;
+  const found = Object.keys(CATEGORY_KG).find(k => key(k) === key(c));
+  return found ? CATEGORY_KG[found] : c;
+}
+
+// фото с листанием и точками, как в TikTok
+function slider(files, alt){
+  const box = el("div"), row = el("div", "", "slides"), dots = el("div", "", "dots");
+  files.forEach(f => {
+    const img = el("img"); img.alt = ""; img.title = alt; img.src = f;
+    row.append(img);
+    if(files.length > 1) dots.append(el("i"));
+  });
+  function paint(){
+    const n = files.length;
+    const i = Math.round(row.scrollLeft / (row.clientWidth || 1));
+    const start = Math.max(0, Math.min(i - 2, n - 5));
+    [...dots.children].forEach((d, j) => {
+      d.className = "";
+      if(j < start || j > start + 4) d.className = "off";
+      else if((j === start && start > 0) || (j === start + 4 && j < n - 1)) d.className = "small";
+      if(j === i) d.className = "on";
+    });
+  }
+  row.onscroll = paint;
+  paint();
+  box.append(row);
+  if(files.length > 1) box.append(dots);
+  return box;
+}
+
+function show(){
+  const t = TEXT[lang];
+  document.documentElement.lang = lang === "kg" ? "ky" : "ru";
+  $("search").placeholder = t.search;
+  $("lang").textContent = t.btn;
+  const chosen = DISHES.find(d => key(d.category) === current);
+  $("catBtn").textContent = (chosen ? catName(chosen.category) : t.all) + " ▾";
+
+  $("cats").innerHTML = "";
+  const cats = new Map();   // одинаковые категории объединяются
+  DISHES.forEach(d => { if(!cats.has(key(d.category))) cats.set(key(d.category), d.category); });
+  [["", t.all], ...[...cats].map(([k, c]) => [k, catName(c)])].forEach(([k, label]) => {
+    const b = el("button", label, k === current ? "on" : "");
+    b.onclick = () => { current = k; $("cats").hidden = true; show(); };
+    $("cats").append(b);
+  });
+
+  const q = key($("search").value);
+  $("list").innerHTML = "";
+  const found = DISHES.filter(d =>
+    (!current || key(d.category) === current) &&
+    key(d["name_" + lang]).includes(q));
+  found.forEach(d => {
+    const card = el("div", "", "dish"), info = el("div", "", "info");
+    info.append(el("h3", d["name_" + lang]), el("p", d["about_" + lang]), el("b", d.price));
+    const pics = slider(d.photos, d["name_" + lang]);
+    pics.firstChild.onclick = e => openZoom(d.photos, e.currentTarget);
+    card.append(pics, info);
+    $("list").append(card);
+  });
+  if(!found.length) $("list").append(el("div", t.empty)), $("list").lastChild.id = "empty";
+}
+
+// большое фото
+function openZoom(files, small){
+  const i = Math.round(small.scrollLeft / small.clientWidth);
+  $("zoomBox").innerHTML = "";
+  $("zoomBox").append(slider(files, ""));
+  const big = $("zoomBox").querySelector(".slides");
+  big.scrollLeft = i * big.clientWidth;
+  big.onscroll();
+  $("zoom").classList.add("open");
+  history.pushState({zoom:1}, "");   // кнопка «Назад» закрывает фото
+}
+const hideZoom = () => $("zoom").classList.remove("open");
+const closeZoom = () => history.state && history.state.zoom ? history.back() : hideZoom();
+addEventListener("popstate", hideZoom);
+$("close").onclick = closeZoom;
+$("zoom").onclick = e => { if(e.target === $("zoom")) closeZoom(); };
+
+// заставка
+const isVideo = SPLASH.toLowerCase().endsWith(".mp4");
+const intro = el(isVideo ? "video" : "img");
+if(isVideo){ intro.muted = true; intro.autoplay = true; intro.playsInline = true; }
+else intro.alt = "";
+intro.onerror = () => $("splash").remove();
+intro.src = SPLASH;
+$("splash").append(intro);
+setTimeout(() => {
+  const s = $("splash");
+  if(s){ s.className = "hide"; setTimeout(() => s.remove(), 700); }
+}, 2000);
+
+// тема как в телефоне + кнопка
+const system = matchMedia("(prefers-color-scheme: dark)");
+function setTheme(){ document.body.classList.toggle("dark", system.matches); }
+system.addEventListener("change", setTheme);
+setTheme();
+$("moon").onclick = () => document.body.classList.toggle("dark");
+
+$("lang").onclick = () => { lang = lang === "kg" ? "ru" : "kg"; show(); };
+$("catBtn").onclick = () => $("cats").hidden = !$("cats").hidden;
+$("search").oninput = show;
+$("cover").append(slider(COVER, ""));
+show();
+</script>
+</body>
+</html>
